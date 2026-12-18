@@ -1312,6 +1312,14 @@ class SentenceTransformer(BaseModel, FitMixin):
             )
             pooling_mode = "lasttoken" if is_causal_lm else "mean"
             modules.append(Pooling(transformer_model.get_embedding_dimension(), pooling_mode))
+            # The pooling mode is a guess: a model trained with e.g. CLS pooling, normalization or prompts
+            # would silently produce different embeddings, so make the guess visible at default verbosity.
+            logger.warning(
+                f"No modules.json found for {model_name_or_path}, so a new {self.model_type} was created with "
+                f"{pooling_mode} pooling and no normalization or prompts. If this model was trained with a "
+                "different pooling mode, normalization or prompts, its embeddings will not match the intended "
+                "ones: build the model from modules explicitly or add a modules.json to the model repository."
+            )
         if not local_files_only:
             self.model_card_data.set_base_model(model_name_or_path, revision=revision)
         return modules, {}

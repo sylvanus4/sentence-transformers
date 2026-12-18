@@ -1434,6 +1434,34 @@ def test_default_pooling_mode_causal_lm_with_is_causal_false(monkeypatch: pytest
         assert pooling_module.pooling_mode == "mean"
 
 
+def test_default_pooling_is_logged_at_warning_level(
+    stsb_bert_tiny_model: SentenceTransformer, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Without modules.json the pooling mode is guessed; the guess must be visible at the default verbosity,
+    because a model trained with e.g. CLS pooling would otherwise silently produce different embeddings."""
+    stsb_bert_tiny_model.save(str(tmp_path))
+    (tmp_path / "modules.json").unlink()
+
+    with caplog.at_level(logging.WARNING, logger="sentence_transformers.sentence_transformer.model"):
+        model = SentenceTransformer(str(tmp_path))
+
+    assert model[1].pooling_mode == "mean"
+    warnings = [r for r in caplog.records if r.levelno == logging.WARNING and "modules.json" in r.getMessage()]
+    assert len(warnings) == 1
+    assert "mean pooling" in warnings[0].getMessage()
+
+
+def test_saved_model_does_not_log_default_pooling_warning(
+    stsb_bert_tiny_model: SentenceTransformer, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    stsb_bert_tiny_model.save(str(tmp_path))
+
+    with caplog.at_level(logging.WARNING, logger="sentence_transformers.sentence_transformer.model"):
+        SentenceTransformer(str(tmp_path))
+
+    assert not [r for r in caplog.records if "modules.json" in r.getMessage()]
+
+
 def test_similarity_fn_name_rejects_multi_vector_names(stsb_bert_tiny_model: SentenceTransformer) -> None:
     """MaxSim scores ragged token embeddings: setting it on a dense model would produce wrong shapes
     silently, so it must fail loud with a pointer to MultiVectorEncoder."""
